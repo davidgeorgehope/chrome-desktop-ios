@@ -285,3 +285,8 @@ is untouched.
 - `sign-chrome-views-device.sh` refuses to sign unless that profile grants
   memory, EVA and get-task-allow, covers the phone, and is unexpired; writes
   `ChromeDesktop-device.ipa`. It never installs.
+
+
+## Persistent views build (Mac mini)
+
+`install-views-build-agent.sh` installs `run-views-build.sh` as a LaunchAgent. The runner recreates `out/Release-iphoneos-views/args.gn` from `args-views-device.gn` (out/ is disposable), refuses to start below 20 GB free, retries 5 times, and exits 0 when autoninja is current. `views-build-status.sh` prints status, process, step count and free disk in one line.
