@@ -30,7 +30,7 @@ diff --git a/content/app/content_main.cc b/content/app/content_main.cc
  #endif
  
  #if BUILDFLAG(IS_WIN)
-@@ -308,12 +309,16 @@
+@@ -308,12 +309,15 @@
        disabled += "NetTaskScheduler,NetworkServiceTaskScheduler";
        command_line->AppendSwitchASCII(switches::kDisableFeatures, disabled);
      }

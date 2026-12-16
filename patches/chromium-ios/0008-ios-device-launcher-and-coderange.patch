@@ -260,7 +260,7 @@ diff --git a/ios/chrome/app/BUILD.gn b/ios/chrome/app/BUILD.gn
 diff --git a/ios/chrome/app/chrome_main.mm b/ios/chrome/app/chrome_main.mm
 --- a/ios/chrome/app/chrome_main.mm
 +++ b/ios/chrome/app/chrome_main.mm
-@@ -39,12 +39,8 @@
+@@ -39,11 +39,8 @@
  __attribute__((visibility("default"))) int ChromeMain(int argc, char* argv[]);
  }
  
@@ -269,7 +269,6 @@ diff --git a/ios/chrome/app/chrome_main.mm b/ios/chrome/app/chrome_main.mm
 -#endif
  
  
--
  namespace {
  
  // The number of times a PA-E double free or corruption has been detected.
