@@ -141,7 +141,7 @@ diff --git a/ios/chrome/app/chrome_main.mm b/ios/chrome/app/chrome_main.mm
  #import "base/allocator/partition_alloc_support.h"
  #import "base/apple/bundle_locations.h"
  #import "base/at_exit.h"
-@@ -37,6 +39,10 @@
+@@ -37,5 +39,10 @@
  __attribute__((visibility("default"))) int ChromeMain(int argc, char* argv[]);
  }
  
@@ -149,7 +149,7 @@ diff --git a/ios/chrome/app/chrome_main.mm b/ios/chrome/app/chrome_main.mm
 +extern "C" bool DeskBrowserJitEnableWithBuiltInHelper(void);
 +#endif
 +
- 
++
  namespace {
  
 @@ -192,5 +198,16 @@
