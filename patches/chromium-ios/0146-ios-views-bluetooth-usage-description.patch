@@ -1,0 +1,19 @@
+# 0146 — iOS Views: Bluetooth usage descriptions (fixes Facebook CoreBluetooth privacy crash)
+#
+# Diff against chrome/browser/ui/views/ios/Info.plist as before 0146
+# (md5 a1d28628c1f285e2c50b133110d0814d). Result md5 e3095c25abdb1e2174f06e1ea28e2ff1.
+# Apply from Chromium src/:
+#   patch -p1 < 0146-ios-views-bluetooth-usage-description.patch
+--- a/chrome/browser/ui/views/ios/Info.plist
++++ b/chrome/browser/ui/views/ios/Info.plist
+@@ -26,6 +26,10 @@
+ 	<string>Websites you allow can use the camera.</string>
+ 	<key>NSMicrophoneUsageDescription</key>
+ 	<string>Websites you allow can use the microphone.</string>
++	<key>NSBluetoothAlwaysUsageDescription</key>
++	<string>Websites you allow can use Bluetooth to connect to nearby devices.</string>
++	<key>NSBluetoothPeripheralUsageDescription</key>
++	<string>Websites you allow can use Bluetooth to connect to nearby devices.</string>
+ 	<key>UIApplicationSupportsIndirectInputEvents</key>
+ 	<true/>
+ 	<key>UIApplicationSceneManifest</key>

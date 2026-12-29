@@ -1,0 +1,143 @@
+# 0145 — iOS Views: phone-mode tap clicks at the pointer; trackpad/touch switch
+#
+# Diff against views_trackpad_ios.mm as left by 0144
+# (md5 072b25da572827b111f90a84015eb930). Result md5 669b89b74b4a23bf2d043712196a69d8.
+# Apply after 0144, from Chromium src/:
+#   patch -p1 < 0145-ios-views-phone-tap-pointer-mode.patch
+--- a/chrome/browser/ui/views/ios/views_trackpad_ios.mm
++++ b/chrome/browser/ui/views/ios/views_trackpad_ios.mm
+@@ -72,6 +72,7 @@
+ // Text input state reaches the web view after the click round-trips through
+ // the renderer.
+ constexpr double kKeyboardCheckDelaySeconds = 0.35;
++NSString* const kPhoneTouchModeDefaultsKey = @"DeskBrowserPhoneTouchMode";
+ 
+ struct KeyMapping {
+   ui::KeyboardCode code;
+@@ -328,6 +329,11 @@
+   CGPoint _lastScroll;
+   UILabel* _hint;
+   UIButton* _keyboardButton;
++  // 0145: phone-mode pointer mode switch, next to the keyboard button.
++  // Trackpad (default, as Voxl): a tap clicks where the pointer is. Touch:
++  // a tap clicks where the finger lands. Remembered in NSUserDefaults.
++  UIButton* _pointerModeButton;
++  BOOL _touchMode;
+   // Hardware keys need first responder; an empty input view keeps the
+   // on-screen keyboard down until the keyboard button asks for it.
+   UIView* _emptyInputView;
+@@ -442,6 +448,27 @@
+   [self addGestureRecognizer:scroll];
+   _scrollPan = scroll;
+ 
++  // 0145: trackpad/touch switch for the on-phone desktop.
++  UIButton* mode = [UIButton buttonWithType:UIButtonTypeSystem];
++  _pointerModeButton = mode;
++  mode.hidden = YES;
++  mode.tintColor = [UIColor colorWithWhite:0.75 alpha:1];
++  mode.translatesAutoresizingMaskIntoConstraints = NO;
++  [mode addTarget:self
++                action:@selector(togglePointerMode)
++      forControlEvents:UIControlEventTouchUpInside];
++  [self addSubview:mode];
++  [NSLayoutConstraint activateConstraints:@[
++    [mode.trailingAnchor constraintEqualToAnchor:keyboard.leadingAnchor
++                                       constant:-8],
++    [mode.centerYAnchor constraintEqualToAnchor:keyboard.centerYAnchor],
++    [mode.widthAnchor constraintEqualToConstant:44],
++    [mode.heightAnchor constraintEqualToConstant:44],
++  ]];
++  _touchMode = [NSUserDefaults.standardUserDefaults
++      boolForKey:kPhoneTouchModeDefaultsKey];
++  [self updatePointerModeButton];
++
+   // On-phone desktop only: pinch zooms the desktop, a long press
+   // right-clicks where the finger is.
+   UIPinchGestureRecognizer* pinch =
+@@ -698,6 +725,9 @@
+   _keyboardButton.backgroundColor =
+       _phoneMode ? [UIColor colorWithWhite:0 alpha:0.45] : UIColor.clearColor;
+   _keyboardButton.layer.cornerRadius = 22;
++  _pointerModeButton.hidden = _rotateHint || !_phoneMode;
++  _pointerModeButton.backgroundColor = [UIColor colorWithWhite:0 alpha:0.45];
++  _pointerModeButton.layer.cornerRadius = 22;
+   _pinch.enabled = _phoneMode;
+   _longPress.enabled = _phoneMode;
+   UIWindow* window = self.window;
+@@ -794,6 +824,7 @@
+                   : (ExternalScene() ? kTrackpadHint : kConnectDisplayHint);
+   _hint.hidden = _phoneMode && !on;
+   _keyboardButton.hidden = on || !(_phoneMode || ExternalScene());
++  _pointerModeButton.hidden = on || !_phoneMode;
+   if (on) {
+     [self setSoftKeyboardShown:NO];
+     [self stopFling];
+@@ -1245,8 +1276,12 @@
+       _longPressFired = NO;
+       return;
+     }
+-    // A tap clicks where it lands.
+-    [self moveCursorToPanelPoint:[tap locationInView:self]];
++    // Trackpad mode (default): a tap clicks where the pointer is and
++    // leaves it there, as Voxl does. Touch mode: a tap clicks where it
++    // lands.
++    if (_touchMode) {
++      [self moveCursorToPanelPoint:[tap locationInView:self]];
++    }
+     [self clickWithButton:ui::EF_LEFT_MOUSE_BUTTON];
+     [self updateSoftKeyboardAfterClick];
+     return;
+@@ -1258,7 +1293,9 @@
+   if (tap.state != UIGestureRecognizerStateRecognized) {
+     return;
+   }
+-  if (_phoneMode) {
++  // Two-finger tap: right-click at the pointer in phone trackpad mode
++  // (0145), or where the fingers land in phone touch mode.
++  if (_phoneMode && _touchMode) {
+     [self moveCursorToPanelPoint:[tap locationInView:self]];
+   }
+   [self clickWithButton:ui::EF_RIGHT_MOUSE_BUTTON];
+@@ -1614,6 +1651,12 @@
+   if (touch.type == UITouchTypeIndirectPointer && [self gcMouseActive]) {
+     return NO;
+   }
++  // A touch on an overlay button (keyboard, pointer mode) only presses it.
++  for (UIView* v = touch.view; v && v != self; v = v.superview) {
++    if ([v isKindOfClass:UIControl.class]) {
++      return NO;
++    }
++  }
+   if (recognizer == _movePan) {
+     _movePanIsPointer = touch.type == UITouchTypeIndirectPointer;
+   }
+@@ -1650,8 +1693,29 @@
+ - (UIPointerStyle*)pointerInteraction:(UIPointerInteraction*)interaction
+                        styleForRegion:(UIPointerRegion*)region {
+   return [UIPointerStyle hiddenPointerStyle];
++}
++
++#pragma mark - Pointer mode
++
++// The icon shows the current mode, as Voxl's mode button does.
++- (void)updatePointerModeButton {
++  NSString* symbol = _touchMode ? @"hand.point.up.left"
++                                : @"rectangle.and.hand.point.up.left";
++  [_pointerModeButton setImage:[UIImage systemImageNamed:symbol]
++                      forState:UIControlStateNormal];
++  _pointerModeButton.accessibilityLabel =
++      _touchMode ? @"Touch mode" : @"Trackpad mode";
+ }
+ 
++- (void)togglePointerMode {
++  _touchMode = !_touchMode;
++  [NSUserDefaults.standardUserDefaults setBool:_touchMode
++                                       forKey:kPhoneTouchModeDefaultsKey];
++  [self updatePointerModeButton];
++  NSLog(@"[DeskBrowser] phone pointer mode=%@",
++        _touchMode ? @"touch" : @"trackpad");
++}
++
+ #pragma mark - Keyboard
+ 
+ - (BOOL)canBecomeFirstResponder {

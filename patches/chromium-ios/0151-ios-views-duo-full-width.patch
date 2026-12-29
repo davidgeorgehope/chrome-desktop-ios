@@ -1,0 +1,26 @@
+# 0151 — iOS Views: fill full panel width on rotatable Duo displays
+#
+# On the iPhone Duo outer display (466x678), safeAreaInsets.right is 84pt,
+# shrinking usable width to 382pt (zoom 0.373) and leaving a right-side black
+# strip. Rotatable panels (PanelMayRotate()) ignore horizontal safe-area insets
+# so the desktop fills the full panel width (1024x1489, zoom 0.455).
+# Diff against views_trackpad_ios.mm as left by 0150 (md5 9f73ddc3cf0fb93e1a76d46c173e8c5c).
+# Result md5 c460f0fae69d744d34ea1263ab6ac815.
+# Apply after 0150 from Chromium src/: patch -p1 < 0151-ios-views-duo-full-width.patch
+--- a/chrome/browser/ui/views/ios/views_trackpad_ios.mm
++++ b/chrome/browser/ui/views/ios/views_trackpad_ios.mm
+@@ -770,8 +770,13 @@
+   // Top inset included: where iOS keeps showing status (the Duo's status
+   // capsule) it must sit above Chromium, never over it. Bottom inset left
+   // out: the home indicator is a thin overlay over page content.
++  // Rotatable panels (e.g. Duo outer/inner displays) should fill the full
++  // panel width rather than leaving a black strip for horizontal safe-area
++  // insets; tall landscape-locked phones keep side safe areas for the notch.
++  const CGFloat side_left = PanelMayRotate() ? 0 : safe.left;
++  const CGFloat side_right = PanelMayRotate() ? 0 : safe.right;
+   views_trackpad_ios::Extent usable{
+-      safe.left, safe.top, self.bounds.size.width - safe.left - safe.right,
++      side_left, safe.top, self.bounds.size.width - side_left - side_right,
+       self.bounds.size.height - safe.top};
+   if (_rotateHint) {
+     // Landscape-right: the panel's long side across, the side safe areas

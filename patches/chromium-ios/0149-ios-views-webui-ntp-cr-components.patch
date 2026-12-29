@@ -1,0 +1,37 @@
+# 0149 — iOS Views: include desktop cr_components WebUI resources in webui_resources
+#
+# chrome://newtab/ imports cr_components/{color_change_listener,most_visited,
+# composebox}/*.mojom-webui.js from chrome://resources/. Those .grdp bundles
+# were gated on !is_ios, causing ERR_FAILED and a solid white NTP. Gate them
+# on (!is_ios || enable_ios_desktop_views).
+# Result md5 de7ab145cd878d0f7b96eefe26c0ee81.
+# Apply from Chromium src/: patch -p1 < 0149-ios-views-webui-ntp-cr-components.patch
+--- a/ui/webui/resources/BUILD.gn
++++ b/ui/webui/resources/BUILD.gn
+@@ -51,7 +51,7 @@
+     "$target_gen_dir/mojo/resources.grdp",
+   ]
+ 
+-  if (!is_android && !is_ios) {
++  if (!is_android && (!is_ios || enable_ios_desktop_views)) {
+     public_deps += [
+       "cr_components/app_management:build_grdp",
+       "cr_components/cr_lottie:build_grdp",
+@@ -66,7 +66,7 @@
+     ]
+   }
+ 
+-  if ((!is_android && !is_ios) || is_desktop_android) {
++  if ((!is_android && (!is_ios || enable_ios_desktop_views)) || is_desktop_android) {
+     public_deps += [
+       "cr_components/customize_color_scheme_mode:build_grdp",
+       "cr_components/history_clusters:build_grdp",
+@@ -110,7 +110,7 @@
+         [ "$target_gen_dir/cr_components/managed_footnote/resources.grdp" ]
+   }
+ 
+-  if (!is_ios) {
++  if (!is_ios || enable_ios_desktop_views) {
+     public_deps += [ "cr_components/color_change_listener:build_grdp" ]
+ 
+     # TODO(crbug.com/527601593): Revert by moving these components back into the

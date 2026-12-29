@@ -1,0 +1,24 @@
+# 0150 — iOS Views: one-finger drag scrolls page in Direct Touch mode
+#
+# In phone Direct Touch mode (_touchMode), route one-finger pan gestures in
+# handleMove: to scrollUnderFinger: (which already implements 1:1 scrolling
+# and momentum fling), while taps continue to click where they land.
+# Diff against views_trackpad_ios.mm as left by 0145 (md5 669b89b74b4a23bf2d043712196a69d8).
+# Result md5 9f73ddc3cf0fb93e1a76d46c173e8c5c.
+# Apply after 0145 from Chromium src/: patch -p1 < 0150-ios-views-direct-touch-scroll.patch
+--- a/chrome/browser/ui/views/ios/views_trackpad_ios.mm
++++ b/chrome/browser/ui/views/ios/views_trackpad_ios.mm
+@@ -1231,6 +1231,13 @@
+       [self moveCursorToPanelPoint:[pan locationInView:self]];
+       return;
+     }
++    if (_touchMode) {
++      // Direct Touch mode: one-finger drag scrolls the page under the finger
++      // like Safari, with momentum fling, while taps still click where they
++      // land.
++      [self scrollUnderFinger:pan];
++      return;
++    }
+     // Voxl-style trackpad: one finger moves the cursor relatively, and the
+     // drawn cursor travels the same panel distance as the finger at any
+     // zoom. The page scrolls with two fingers at fit zoom (handleScroll:).
