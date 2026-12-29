@@ -1,0 +1,130 @@
+# 0144 — iOS Views: Voxl-style pointer on the on-phone desktop
+#
+# Diff against views_trackpad_ios.mm as left by 0142
+# (md5 56cff953908b91add98269f6b4d688d0). Apply after 0143, from Chromium src/:
+#   patch -p1 < 0144-ios-views-phone-pointer.patch
+# 0144-files/ holds the full resulting source (md5 072b25da572827b111f90a84015eb930).
+# Original source backup: /Volumes/Work/tmp/pointer0144/views_trackpad_ios.mm.pre-0144
+#
+# On-phone desktop (no external monitor) only; monitor mode is unchanged:
+# - The cursor is always drawn (no longer gated on _pointerSeen).
+# - A one-finger drag moves the cursor relatively (moveCursorByDIPs), with the
+#   drawn cursor travelling the same panel distance as the finger at any zoom,
+#   instead of scrolling the page under the finger.
+# - When zoomed in, the viewport pans to keep the cursor within 40 pt of the
+#   usable area's edges (followCursor, as in Voxl).
+# - Page scrolling: at fit zoom two fingers scroll the page under the cursor
+#   (as in Voxl); zoomed in or while pinching, two fingers still pan the
+#   desktop. Mouse wheel / trackpad scroll are unchanged.
+# Taps, long press, pinch, mouse handling and monitor mode are unchanged.
+
+--- a/chrome/browser/ui/views/ios/views_trackpad_ios.mm
++++ b/chrome/browser/ui/views/ios/views_trackpad_ios.mm
+@@ -363,7 +363,8 @@
+   views_trackpad_ios::Extent _desktop;
+   views_trackpad_ios::Extent _usable;
+   views_trackpad_ios::Viewport _viewport;
+-  // The cursor is drawn on the panel only once a mouse has moved it.
++  // Set once a mouse or the iOS pointer has moved the cursor. The phone
++  // cursor is always drawn (0144), so this no longer gates it.
+   BOOL _pointerSeen;
+   BOOL _longPressFired;
+   CGFloat _lastPinchScale;
+@@ -641,7 +642,8 @@
+     const views_trackpad_ios::Point p =
+         views_trackpad_ios::DesktopToPanel(_viewport, {_cursor.x, _cursor.y});
+     _cursorLayer.position = CGPointMake(p.x, p.y);
+-    _cursorLayer.hidden = !_pointerSeen;
++    // Voxl-style on-phone pointer: always drawn, with or without a mouse.
++    _cursorLayer.hidden = NO;
+   } else {
+     _cursorLayer.position = _cursor;
+     _cursorLayer.hidden = NO;
+@@ -863,6 +865,43 @@
+   [self viewportChanged];
+ }
+ 
++// Keeps the cursor in sight when the desktop is zoomed in, as Voxl's
++// followCursor does: if the drawn cursor comes within kFollowMargin panel
++// points of the usable area's edge, the viewport pans to bring it back.
++- (void)followCursor {
++  if (!_phoneMode || _usable.width <= 0 || _usable.height <= 0) {
++    return;
++  }
++  const double fit = views_trackpad_ios::FitZoom(_usable, _desktop);
++  if (_viewport.zoom <= fit * 1.001) {
++    return;
++  }
++  constexpr double kFollowMargin = 40;
++  const views_trackpad_ios::Point p =
++      views_trackpad_ios::DesktopToPanel(_viewport, {_cursor.x, _cursor.y});
++  const double left = _usable.x + kFollowMargin;
++  const double right = _usable.x + _usable.width - kFollowMargin;
++  const double top = _usable.y + kFollowMargin;
++  const double bottom = _usable.y + _usable.height - kFollowMargin;
++  views_trackpad_ios::Point pan{0, 0};
++  if (p.x < left) {
++    pan.x = left - p.x;
++  } else if (p.x > right) {
++    pan.x = right - p.x;
++  }
++  if (p.y < top) {
++    pan.y = top - p.y;
++  } else if (p.y > bottom) {
++    pan.y = bottom - p.y;
++  }
++  if (pan.x == 0 && pan.y == 0) {
++    return;
++  }
++  _viewport = views_trackpad_ios::PinchViewport(_viewport, {0, 0}, 1, pan,
++                                                _usable, _desktop);
++  [self viewportChanged];
++}
++
+ // Two fingers move a zoomed-in desktop around the panel.
+ - (void)panViewport:(UIPanGestureRecognizer*)pan {
+   const CGPoint t = [pan translationInView:self];
+@@ -1159,9 +1198,21 @@
+     if (_movePanIsPointer) {
+       // A mouse drag through the iOS pointer: the cursor follows it.
+       [self moveCursorToPanelPoint:[pan locationInView:self]];
+-    } else {
+-      [self scrollUnderFinger:pan];
++      return;
+     }
++    // Voxl-style trackpad: one finger moves the cursor relatively, and the
++    // drawn cursor travels the same panel distance as the finger at any
++    // zoom. The page scrolls with two fingers at fit zoom (handleScroll:).
++    CGPoint t = [pan translationInView:self];
++    if (pan.state == UIGestureRecognizerStateBegan) {
++      [self stopFling];
++      _lastPan = CGPointZero;
++    }
++    const CGFloat zoom = _viewport.zoom > 0 ? _viewport.zoom : 1;
++    [self moveCursorByDIPs:CGPointMake((t.x - _lastPan.x) / zoom,
++                                       (t.y - _lastPan.y) / zoom)];
++    _lastPan = t;
++    [self followCursor];
+     return;
+   }
+   CGPoint t = [pan translationInView:self];
+@@ -1215,8 +1266,17 @@
+ 
+ - (void)handleScroll:(UIPanGestureRecognizer*)pan {
+   if (_phoneMode && pan == _scrollPan) {
+-    [self panViewport:pan];
+-    return;
++    // Zoomed in (or pinching), two fingers pan the desktop around the
++    // panel. At fit zoom, where panning does nothing, two fingers scroll
++    // the page under the cursor, as Voxl does.
++    const double fit = views_trackpad_ios::FitZoom(_usable, _desktop);
++    const BOOL pinching =
++        _pinch.state == UIGestureRecognizerStateBegan ||
++        _pinch.state == UIGestureRecognizerStateChanged;
++    if (pinching || _viewport.zoom > fit * 1.001) {
++      [self panViewport:pan];
++      return;
++    }
+   }
+   CGPoint t = [pan translationInView:self];
+   if (pan.state == UIGestureRecognizerStateBegan) {

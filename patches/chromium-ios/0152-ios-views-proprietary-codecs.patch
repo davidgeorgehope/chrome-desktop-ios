@@ -1,0 +1,30 @@
+# 0152 — iOS Views: enable proprietary_codecs (H.264/AAC MP4) and Chrome ffmpeg branding
+#
+# Without proprietary_codecs=true and ffmpeg_branding=Chrome, H.264 MP4 video
+# renders black at 0:00 (VideoToolbox H.264 accelerator is already compiled in,
+# but media/ and ffmpeg reject avc1/mp4a). For pre-generated ninja out dirs,
+# switch ffmpeg_internal.ninja to config/Chrome/ios/arm64 (+72 H.264/AAC files)
+# and override USE_PROPRIETARY_CODECS=1 in media/{base,ffmpeg,filters,formats}.
+# Apply from Chromium src/: patch -p1 < 0152-ios-views-proprietary-codecs.patch
+--- a/build/config/features.gni
++++ b/build/config/features.gni
+@@ -29,7 +29,7 @@
+   # TODO(crbug.com/1314528): Remove chromecast-related conditions and force
+   # builds to explicitly specify this.
+   proprietary_codecs = is_chrome_branded || is_castos || is_cast_android ||
+-                       is_chrome_for_testing_branded
++                       is_chrome_for_testing_branded || is_ios
+ 
+   # libudev usage. This currently only affects the content layer.
+   use_udev = (is_linux && !is_castos) || is_chromeos
+--- a/third_party/ffmpeg/ffmpeg_options.gni
++++ b/third_party/ffmpeg/ffmpeg_options.gni
+@@ -10,7 +10,7 @@
+ if (is_chrome_branded || is_chrome_for_testing_branded) {
+   _default_ffmpeg_branding = "Chrome"
+ } else {
+-  _default_ffmpeg_branding = "Chromium"
++  _default_ffmpeg_branding = "Chrome"
+ }
+ 
+ if (is_cast_android || is_castos) {
